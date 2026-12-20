@@ -25,9 +25,11 @@ function Select({ value, onChange, opts }: { value: string; onChange: (v: string
     </select>
   );
 }
+
 function Num({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
   return <input type="number" min={min} step="any" value={value} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} className="inp font-mono" />;
 }
+
 function Text({ value, onChange, placeholder = "" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="inp" />;
 }
@@ -69,6 +71,7 @@ export default function TicketLogView({ db, onChange }: Props) {
   }), [db.ticketLogs, fDate, fEmp, fTicket, fE2E, fStatus]);
 
   const openCreate = () => { setEditing(null); setForm({ ...EMPTY, employeeId: db.employees[0]?.id || "" }); setShowForm(true); setFutureWarn(false); setErr(""); };
+
   const openEdit = (t: TicketLog) => {
     setEditing(t);
     const { totalQaEffortHours, netTimeSavedMinutes, effortReductionPercent, ...rest } = t;
@@ -108,7 +111,7 @@ export default function TicketLogView({ db, onChange }: Props) {
             <h2 className="page-title">Daily Ticket Log</h2>
             <span className="text-[10px] font-extrabold tracking-wider px-2 py-1 rounded-full bg-violet-600 text-white">SOURCE OF TRUTH</span>
           </div>
-          <p className="page-sub">{db.ticketLogs.length} record{db.ticketLogs.length === 1 ? "" : "s"} • one row per ticket verification cycle • N / P / Q auto-calculated</p>
+          <p className="page-sub">{db.ticketLogs.length} record{db.ticketLogs.length === 1 ? "" : "s"} • one row per ticket verification cycle</p>
         </div>
         <button onClick={openCreate} className="h-10 px-4 rounded-lg bg-violet-600 text-white text-sm font-bold hover:bg-violet-700 flex items-center gap-1.5 transition shadow-sm"><Plus className="w-4 h-4" /> New ticket entry</button>
       </div>
@@ -126,7 +129,7 @@ export default function TicketLogView({ db, onChange }: Props) {
         <span className="ml-auto text-xs text-slate-400 font-mono px-2">{filtered.length} / {db.ticketLogs.length}</span>
       </div>
 
-      {/* Entry form — sectioned layout with live calc panel */}
+      {/* Entry form */}
       {showForm && (
         <div className="card p-5 sm:p-6 animate-slide-up border-violet-200">
           <div className="flex items-center justify-between mb-5">
@@ -150,7 +153,7 @@ export default function TicketLogView({ db, onChange }: Props) {
                 <div className="sm:col-span-2"><label className="lbl">E2E Run ID / Link</label><Text value={form.e2eRunLink} onChange={(v) => set("e2eRunLink", v)} placeholder="https://github.com/legion/e2e/actions/runs/…" /></div>
               </Section>
 
-              <Section icon={Bot} title="E2E automation (runtime is informational — not QA effort)">
+              <Section icon={Bot} title="E2E automation">
                 <div><label className="lbl">E2E Used?</label><Select value={form.e2eUsed} onChange={(v) => set("e2eUsed", v)} opts={E2E_USED_OPTS} /></div>
                 <div><label className="lbl">E2E Iterations</label><Num value={form.e2eIterations} onChange={(v) => set("e2eIterations", Math.max(0, Math.round(v)))} /></div>
                 <div><label className="lbl">E2E Result</label><Select value={form.e2eResult} onChange={(v) => set("e2eResult", v)} opts={E2E_RESULT_OPTS} /></div>
@@ -179,7 +182,7 @@ export default function TicketLogView({ db, onChange }: Props) {
               </Section>
             </div>
 
-            {/* Right: live calculated panel */}
+            {/* Right: calculated values */}
             <div className="lg:sticky lg:top-20 h-fit">
               <div className="rounded-2xl bg-slate-950 text-white p-5">
                 <div className="flex items-center gap-2 mb-4"><Calculator className="w-4 h-4 text-violet-400" /><h4 className="text-[12px] font-extrabold uppercase tracking-wider">Calculated automatically</h4></div>
@@ -187,20 +190,17 @@ export default function TicketLogView({ db, onChange }: Props) {
                   <div className="bg-white/[0.07] border border-white/[0.08] rounded-xl p-3.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total QA Effort</p>
                     <p className="text-2xl font-extrabold font-mono mt-1 text-violet-300">{previewN.toFixed(2)}h</p>
-                    <p className="text-[10px] font-mono text-slate-500">= (J+L+M) / 60</p>
                   </div>
                   <div className={`rounded-xl p-3.5 border ${previewP < 0 ? "bg-red-500/15 border-red-400/30" : "bg-emerald-500/15 border-emerald-400/30"}`}>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net QA Time Saved</p>
                     <p className={`text-2xl font-extrabold font-mono mt-1 ${previewP < 0 ? "text-red-400" : "text-emerald-400"}`}>{previewP > 0 ? "+" : ""}{previewP.toFixed(0)} min</p>
-                    <p className="text-[10px] font-mono text-slate-500">= O − N×60</p>
                   </div>
                   <div className="bg-white/[0.07] border border-white/[0.08] rounded-xl p-3.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Effort Reduction</p>
                     <p className="text-2xl font-extrabold font-mono mt-1 text-sky-300">{previewQ === null ? "—" : `${previewQ}%`}</p>
-                    <p className="text-[10px] font-mono text-slate-500">= saved ÷ baseline × 100</p>
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-4 leading-relaxed">N, P, Q are computed on save and stored as generated columns — they can never be edited manually.</p>
+                <p className="text-[10px] text-slate-500 mt-4 leading-relaxed">These values are calculated automatically and cannot be edited manually.</p>
                 <div className="flex flex-col gap-2 mt-4">
                   <button onClick={save} className="h-10 rounded-lg bg-violet-500 text-white text-sm font-bold hover:bg-violet-400 flex items-center justify-center gap-1.5 transition"><Save className="w-4 h-4" /> {editing ? "Update entry" : "Save entry"}</button>
                   <button onClick={() => setShowForm(false)} className="h-10 rounded-lg bg-white/10 text-slate-200 text-sm font-semibold hover:bg-white/15 transition">Cancel</button>
@@ -216,8 +216,6 @@ export default function TicketLogView({ db, onChange }: Props) {
         <div className="tbl-wrap">
           <table className="data min-w-[1250px]">
             <thead>
-
-              {/* Group band */}
               <tr className="border-b-0">
                 <th colSpan={4} className="th !bg-violet-100/70 !text-violet-800 text-center border-r border-violet-100">Ticket entry</th>
                 <th colSpan={3} className="th !bg-sky-100/70 !text-sky-800 text-center border-r border-sky-100">QA time · minutes</th>
@@ -225,19 +223,18 @@ export default function TicketLogView({ db, onChange }: Props) {
                 <th className="th text-center">Outcome</th>
                 <th className="th th-c">Actions</th>
               </tr>
-              {/* Column headers with hints */}
               <tr>
                 <th className="th">Work date<div className="text-[9px] font-medium normal-case text-slate-400">today or earlier</div></th>
                 <th className="th">QA owner</th>
                 <th className="th">Ticket<div className="text-[9px] font-medium normal-case text-slate-400">ID + title</div></th>
-                <th className="th">E2E used?<div className="text-[9px] font-medium normal-case text-slate-400">dropdown</div></th>
+                <th className="th">E2E used?</th>
                 <th className="th th-c">E2E review<div className="text-[9px] font-medium normal-case text-slate-400">min</div></th>
                 <th className="th th-c">Manual QA<div className="text-[9px] font-medium normal-case text-slate-400">min</div></th>
                 <th className="th th-c">Regression<div className="text-[9px] font-medium normal-case text-slate-400">min</div></th>
-                <th className="th th-c bg-violet-50">Total effort<div className="text-[9px] font-medium normal-case text-violet-400">{"= (rev+man+reg) ÷ 60 · hrs"}</div></th>
+                <th className="th th-c bg-violet-50">Total effort</th>
                 <th className="th th-c">Baseline<div className="text-[9px] font-medium normal-case text-slate-400">manual est. · min</div></th>
-                <th className="th th-c bg-emerald-50">Time saved<div className="text-[9px] font-medium normal-case text-emerald-500">{"= base − effort×60 · min"}</div></th>
-                <th className="th th-c bg-sky-50">Reduction<div className="text-[9px] font-medium normal-case text-sky-400">{"= saved ÷ base · %"}</div></th>
+                <th className="th th-c bg-emerald-50">Time saved</th>
+                <th className="th th-c bg-sky-50">Reduction</th>
                 <th className="th">Final status</th>
                 <th className="th th-c">Actions</th>
               </tr>
@@ -251,13 +248,13 @@ export default function TicketLogView({ db, onChange }: Props) {
                     <td className="td"><span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-700"><span className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0" style={{ background: e?.color }}>{e?.initials}</span>{e?.name}</span></td>
                     <td className="td"><p className="font-bold text-slate-900 text-[13px] font-mono">{t.ticketId}</p><p className="text-[11px] text-slate-400 truncate max-w-[200px]">{t.ticketTitle}</p></td>
                     <td className="td text-[11px] text-slate-500">{t.e2eUsed === "Yes" ? <span className="text-violet-600 font-bold">Yes</span> : t.e2eUsed}</td>
-                    <td className="td text-center font-mono text-[12px] bg-sky-50/30" title="QA E2E review minutes">{t.e2eReviewMinutes}m</td>
-                    <td className="td text-center font-mono text-[12px] bg-sky-50/30" title="Manual validation minutes">{t.manualValidationMinutes}m</td>
-                    <td className="td text-center font-mono text-[12px] bg-sky-50/30" title="Regression / retest minutes">{t.regressionMinutes}m</td>
-                    <td className="td text-center bg-violet-50/60" title="Total QA effort hours = (E2E review + Manual + Regression) / 60"><span className="badge bg-violet-100 text-violet-800 font-bold">{t.totalQaEffortHours.toFixed(2)}h</span></td>
-                    <td className="td text-center font-mono text-[12px] text-slate-500" title="Manual baseline estimate (min)">{t.manualBaselineMinutes}m</td>
-                    <td className="td text-center bg-emerald-50/60" title="Net time saved = baseline − effort×60 (negative = more time than manual)"><span className={`badge font-bold ${t.netTimeSavedMinutes < 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}`}>{t.netTimeSavedMinutes > 0 ? "+" : ""}{t.netTimeSavedMinutes.toFixed(0)}m</span></td>
-                    <td className="td text-center bg-sky-50/60" title="Effort reduction % = saved / baseline × 100"><span className="badge bg-sky-100 text-sky-800 font-bold">{t.effortReductionPercent === null ? "—" : `${t.effortReductionPercent}%`}</span></td>
+                    <td className="td text-center font-mono text-[12px] bg-sky-50/30">{t.e2eReviewMinutes}m</td>
+                    <td className="td text-center font-mono text-[12px] bg-sky-50/30">{t.manualValidationMinutes}m</td>
+                    <td className="td text-center font-mono text-[12px] bg-sky-50/30">{t.regressionMinutes}m</td>
+                    <td className="td text-center bg-violet-50/60"><span className="badge bg-violet-100 text-violet-800 font-bold">{t.totalQaEffortHours.toFixed(2)}h</span></td>
+                    <td className="td text-center font-mono text-[12px] text-slate-500">{t.manualBaselineMinutes}m</td>
+                    <td className="td text-center bg-emerald-50/60"><span className={`badge font-bold ${t.netTimeSavedMinutes < 0 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-800"}`}>{t.netTimeSavedMinutes > 0 ? "+" : ""}{t.netTimeSavedMinutes.toFixed(0)}m</span></td>
+                    <td className="td text-center bg-sky-50/60"><span className="badge bg-sky-100 text-sky-800 font-bold">{t.effortReductionPercent === null ? "—" : `${t.effortReductionPercent}%`}</span></td>
                     <td className="td"><span className={`text-[11px] font-bold px-2 py-1 rounded-full ${STATUS_STYLE[t.finalQaStatus] || "bg-slate-100"}`}>{t.finalQaStatus}</span></td>
                     <td className="td text-center">
                       <div className="flex gap-1 justify-center">
@@ -283,8 +280,7 @@ export default function TicketLogView({ db, onChange }: Props) {
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-mono text-slate-500">
-          <span>Effort = (E2E review + Manual + Regression) ÷ 60</span><span>Saved = Baseline − Effort×60</span><span>Reduction = Saved ÷ Baseline × 100</span>
+        <div className="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-500">
           <span className="ml-auto flex items-center gap-1 text-amber-600"><AlertTriangle className="w-3.5 h-3.5" /> Reopened ticket on another day = new row</span>
         </div>
       </div>

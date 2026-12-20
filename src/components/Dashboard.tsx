@@ -1,5 +1,6 @@
+
 import { useMemo, useState } from "react";
-import { Users, Clock, Briefcase, Gauge, CheckCircle2, Bell, BarChart3, Ticket, TrendingUp, CalendarRange, ArrowRight, Zap } from "lucide-react";
+import { Users, Clock, Briefcase, Gauge, CheckCircle2, Bell, BarChart3, Ticket, TrendingUp, CalendarRange, ArrowRight } from "lucide-react";
 import {
   todayStr, shiftDate, shortDate, teamKpis, employeeBreakdown, dailyTrend, getIdlePeople, buildCapacityRows,
   type DB,
@@ -37,7 +38,7 @@ export default function Dashboard({ db, go }: Props) {
       <div className="page-head">
         <div>
           <h2 className="page-title">Dashboard</h2>
-          <p className="page-sub">Read-only • calculated from Daily Ticket Log + Daily QA Capacity</p>
+          <p className="page-sub">Team performance and daily QA overview</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
           <CalendarRange className="w-4 h-4 text-slate-400 ml-1" />
@@ -85,8 +86,8 @@ export default function Dashboard({ db, go }: Props) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { icon: Users, label: "Employees", value: String(db.employees.length), sub: `${activeCount} active today`, bg: "bg-violet-50 text-violet-600" },
-          { icon: Clock, label: "Net capacity today", value: `${todayNet.toFixed(1)}h`, sub: "F = max(0, C−D−E/60)", bg: "bg-violet-50 text-violet-600" },
-          { icon: Briefcase, label: "QA work today", value: `${todayWork.toFixed(1)}h`, sub: "Derived from ticket log", bg: "bg-sky-50 text-sky-600" },
+          { icon: Clock, label: "Net capacity today", value: `${todayNet.toFixed(1)}h`, sub: "Available QA capacity", bg: "bg-violet-50 text-violet-600" },
+          { icon: Briefcase, label: "QA work today", value: `${todayWork.toFixed(1)}h`, sub: "Total QA work recorded", bg: "bg-sky-50 text-sky-600" },
           { icon: Gauge, label: "Free today", value: `${(todayFreeMin / 60).toFixed(1)}h`, sub: over.length ? `${over.length} over capacity` : "Within capacity", bg: todayFreeMin < 0 ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600" },
         ].map((c) => (
           <div key={c.label} className="card p-4">
@@ -98,7 +99,7 @@ export default function Dashboard({ db, go }: Props) {
         ))}
       </div>
 
-      {/* Range KPIs — ticket log side */}
+      {/* Range KPIs */}
       <div className="bg-slate-950 rounded-2xl p-5 sm:p-6 text-white">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2"><Ticket className="w-5 h-5 text-violet-400" /><h3 className="font-extrabold text-lg">Ticket log KPIs</h3></div>
@@ -108,11 +109,11 @@ export default function Dashboard({ db, go }: Props) {
           {[
             { l: "Tickets logged", v: String(kpis.ticketsLogged), s: `${kpis.ticketsWithE2E} with E2E` },
             { l: "BOT runtime", v: `${kpis.botRuntimeHrs.toFixed(1)}h`, s: `${kpis.totalIterations} iterations` },
-            { l: "E2E review effort", v: `${kpis.e2eReviewHrs.toFixed(1)}h`, s: "review min ÷ 60" },
-            { l: "Manual validation", v: `${kpis.manualHrs.toFixed(1)}h`, s: "manual min ÷ 60" },
-            { l: "Retest / regression", v: `${kpis.regressionHrs.toFixed(1)}h`, s: "regression min ÷ 60" },
-            { l: "Total QA effort", v: `${kpis.totalQaEffortHrs.toFixed(1)}h`, s: "(rev+man+reg) ÷ 60" },
-            { l: "Manual baseline", v: `${kpis.baselineHrs.toFixed(1)}h`, s: "baseline min ÷ 60" },
+            { l: "E2E review effort", v: `${kpis.e2eReviewHrs.toFixed(1)}h`, s: "Time spent on E2E reviews" },
+            { l: "Manual validation", v: `${kpis.manualHrs.toFixed(1)}h`, s: "Time spent on manual validation" },
+            { l: "Retest / regression", v: `${kpis.regressionHrs.toFixed(1)}h`, s: "Time spent on retesting" },
+            { l: "Total QA effort", v: `${kpis.totalQaEffortHrs.toFixed(1)}h`, s: "Total recorded QA effort" },
+            { l: "Manual baseline", v: `${kpis.baselineHrs.toFixed(1)}h`, s: "Estimated manual effort" },
             { l: "Net hours saved", v: `${kpis.netSavedHrs > 0 ? "+" : ""}${kpis.netSavedHrs.toFixed(1)}h`, s: kpis.reductionPct === null ? "—" : `${kpis.reductionPct}% reduction` },
           ].map((c) => (
             <div key={c.l} className="bg-white/[0.06] border border-white/[0.08] rounded-2xl p-4">
@@ -126,10 +127,10 @@ export default function Dashboard({ db, go }: Props) {
         {/* Capacity KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
           {[
-            { l: "Net QA capacity", v: `${kpis.netCapacityHrs.toFixed(1)}h`, s: "Σ net capacity" },
-            { l: "QA hours recorded", v: `${kpis.qaWorkHrs.toFixed(1)}h`, s: "sum of daily QA work" },
-            { l: "Free capacity", v: `${kpis.freeCapacityHrs.toFixed(1)}h`, s: "free min ÷ 60" },
-            { l: "Team utilization", v: kpis.utilizationPct === null ? "—" : `${kpis.utilizationPct}%`, s: "work ÷ capacity × 100" },
+            { l: "Net QA capacity", v: `${kpis.netCapacityHrs.toFixed(1)}h`, s: "Total available QA capacity" },
+            { l: "QA hours recorded", v: `${kpis.qaWorkHrs.toFixed(1)}h`, s: "Total QA work completed" },
+            { l: "Free capacity", v: `${kpis.freeCapacityHrs.toFixed(1)}h`, s: "Remaining available time" },
+            { l: "Team utilization", v: kpis.utilizationPct === null ? "—" : `${kpis.utilizationPct}%`, s: "Team capacity utilization" },
           ].map((c) => (
             <div key={c.l} className="bg-white/[0.06] border border-white/[0.08] rounded-2xl p-4">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{c.l}</p>
@@ -140,7 +141,7 @@ export default function Dashboard({ db, go }: Props) {
         </div>
       </div>
 
-      {/* Charts: effort + tickets per employee */}
+      {/* Charts */}
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="card p-5">
           <div className="flex items-center justify-between mb-1"><div className="flex items-center gap-2"><BarChart3 className="w-4.5 h-4.5 text-violet-600" /><h3 className="font-bold text-slate-900 text-sm">QA effort hours per employee</h3></div><span className="text-xs text-slate-400">{shortDate(start)} → {shortDate(end)}</span></div>
@@ -162,7 +163,7 @@ export default function Dashboard({ db, go }: Props) {
 
         <div className="card p-5">
           <div className="flex items-center justify-between mb-1"><div className="flex items-center gap-2"><TrendingUp className="w-4.5 h-4.5 text-violet-600" /><h3 className="font-bold text-slate-900 text-sm">Daily effort + tickets trend</h3></div><span className="text-xs text-slate-400">{trend.length} days</span></div>
-          <p className="text-xs text-slate-400 mb-5">Indigo = effort hrs • Dark = tickets per day</p>
+          <p className="text-xs text-slate-400 mb-5">Effort hours and tickets per day</p>
           <div className="flex items-end gap-1 h-[180px] border-b border-slate-200 px-1">
             {trend.map((d) => {
               const hE = Math.max(2, (d.effortHrs / maxTrend) * 100);
@@ -187,9 +188,6 @@ export default function Dashboard({ db, go }: Props) {
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2"><Users className="w-4.5 h-4.5 text-violet-600" /><h3 className="font-bold text-slate-900 text-sm">Employee breakdown — {shortDate(start)} → {shortDate(end)}</h3></div>
-          <div className="flex items-center gap-4 text-[11px] text-slate-400">
-            <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" /> ticket effort is separate from capacity J — not double counted</span>
-          </div>
         </div>
         <div className="tbl-wrap">
           <table className="data min-w-[760px]">
