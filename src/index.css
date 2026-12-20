@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Space Grotesk", sans-serif;
+}
+
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+html, body, #root { height: 100%; }
+body { background: #f6f7f9; color: #0f172a; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+@keyframes slide-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.animate-slide-up { animation: slide-up .25s ease both; }
+
+/* ---------- Shared table styles (used by all pages) ---------- */
+.th {
+  padding: 0.75rem 0.75rem;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  text-align: left;
+  white-space: nowrap;
+}
+.th-c { text-align: center; }
+.td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+
+/* ---------- Shared form controls ---------- */
+.lbl {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  margin-bottom: 0.25rem;
+}
+.inp {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  font-size: 0.875rem;
+  outline: none;
+  transition: box-shadow .15s, border-color .15s;
+}
+.inp:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(139,92,246,0.18); }
+select.inp { padding-right: 2rem; }
+textarea.inp { height: auto; padding: 0.625rem 0.75rem; resize: vertical; }
+
+.num {
+  width: 76px;
+  height: 2.25rem;
+  text-align: center;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+}
+.num:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(139,92,246,0.18); }
+.num:disabled { opacity: 0.5; }
+
+.badge {
+  display: inline-flex;
+  min-width: 58px;
+  justify-content: center;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------- Shared page header ---------- */
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+.page-title { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; color: #0f172a; }
+.page-sub { font-size: 0.875rem; color: #64748b; margin-top: 0.25rem; }
+
+/* ---------- Card ---------- */
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+
+/* table wrapper */
+.tbl-wrap { overflow-x: auto; }
+table.data { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
+table.data thead tr { background: #f8fafc; border-bottom: 1px solid #f1f5f9; }
+table.data tbody tr { border-top: 1px solid #f1f5f9; }
+table.data tbody tr:hover { background: rgba(248,250,252,0.7); }
+table.data tfoot tr { background: #0f172a; color: #fff; }
