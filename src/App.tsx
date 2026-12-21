@@ -8,7 +8,6 @@ import {
   Bug,
   EyeOff,
   Database,
-  Shield,
   Menu,
   X,
   Workflow,
@@ -18,6 +17,8 @@ import {
   LoaderCircle,
   AlertCircle,
   CheckCircle2,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 
 import {
@@ -50,27 +51,11 @@ const NAV: {
   id: View;
   label: string;
   icon: typeof LayoutDashboard;
-  badge?: string;
 }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  {
-    id: "tickets",
-    label: "Daily Ticket Log",
-    icon: ClipboardList,
-    badge: "MAIN",
-  },
-  {
-    id: "pipeline",
-    label: "Ticket Pipeline",
-    icon: Workflow,
-    badge: "NEW",
-  },
-  {
-    id: "capacity",
-    label: "Daily QA Capacity",
-    icon: CalendarDays,
-    badge: "Core",
-  },
+  { id: "tickets", label: "Daily Ticket Log", icon: ClipboardList },
+  { id: "pipeline", label: "Ticket Pipeline", icon: Workflow },
+  { id: "capacity", label: "Daily QA Capacity", icon: CalendarDays },
   { id: "findings", label: "E2E Bug Findings", icon: Bug },
   { id: "missed", label: "E2E Missed Bugs", icon: EyeOff },
   { id: "system", label: "System & DB", icon: Database },
@@ -153,6 +138,24 @@ export default function App() {
   const [view, setView] = useState<View>("tickets");
   const [date, setDate] = useState(todayStr());
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("legion.sidebarCollapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        "legion.sidebarCollapsed",
+        sidebarCollapsed ? "1" : "0",
+      );
+    } catch {
+      // ignore storage failures
+    }
+  }, [sidebarCollapsed]);
 
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -355,7 +358,7 @@ export default function App() {
 
       if (!response.ok) {
         throw new Error(
-          result.error || "Unable to unlock editing.",
+          result.error || "Unable to log in.",
         );
       }
 
@@ -429,7 +432,7 @@ export default function App() {
   const go = (nextView: string) => {
     if (!editorUnlocked && nextView !== "dashboard") {
       setLoginError(
-        "Unlock editing to access the detailed QA registers and management screens.",
+        "Please log in to access the detailed QA registers and management screens.",
       );
 
       setLoginOpen(true);
@@ -450,23 +453,23 @@ export default function App() {
       {/* SIDEBAR */}
 
       <aside
-        className={`fixed lg:static z-40 inset-y-0 left-0 w-[250px] shrink-0 bg-slate-950 text-white flex flex-col transition-transform lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed lg:static z-40 inset-y-0 left-0 shrink-0 bg-slate-950 text-white flex flex-col transition-all duration-200 ${
+          sidebarCollapsed ? "w-[250px] lg:w-[68px]" : "w-[250px]"
+        } ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="p-5 pb-4 border-b border-white/[0.08]">
+        <div
+          className={`border-b border-white/[0.08] ${sidebarCollapsed ? "p-5 pb-4 lg:p-3 lg:pb-3" : "p-5 pb-4"}`}
+        >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-violet-600 flex items-center justify-center font-display font-bold text-lg shadow-lg shadow-violet-600/30">
+            <div className="w-10 h-10 rounded-xl bg-violet-600 flex items-center justify-center font-display font-bold text-lg shadow-lg shadow-violet-600/30 shrink-0">
               L
             </div>
 
-            <div className="leading-tight">
+            <div className={`leading-tight ${sidebarCollapsed ? "lg:hidden" : ""}`}>
               <p className="font-display font-bold text-[17px] tracking-tight">
                 LEGION
-              </p>
-
-              <p className="text-[11px] text-slate-400 font-medium tracking-wide">
-                QA MANAGEMENT
               </p>
             </div>
 
@@ -479,22 +482,46 @@ export default function App() {
             </button>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 text-[11px] font-mono text-slate-400 bg-white/[0.04] border border-white/[0.06] rounded-lg px-2.5 py-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            hello.xlsx schema • Supabase • Vercel
-          </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          <p className="px-3 pt-2 pb-1.5 text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-            Workbook modules
-          </p>
+        <nav
+          className={`flex-1 space-y-1 overflow-y-auto ${sidebarCollapsed ? "p-3 lg:p-2" : "p-3"}`}
+        >
+          <div
+            className={`flex items-center justify-between px-3 pt-2 pb-1.5 ${sidebarCollapsed ? "lg:justify-center lg:px-0" : ""}`}
+          >
+            <p
+              className={`text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase ${
+                sidebarCollapsed ? "lg:hidden" : ""
+              }`}
+            >
+              Workbook modules
+            </p>
+
+            <button
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              className="hidden lg:flex w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.08] items-center justify-center"
+              aria-label={sidebarCollapsed ? "Expand modules panel" : "Collapse modules panel"}
+              title={sidebarCollapsed ? "Expand modules panel" : "Collapse modules panel"}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+          </div>
 
           {NAV.map((item) => (
             <button
               key={item.id}
               onClick={() => go(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${
+              title={sidebarCollapsed ? item.label : undefined}
+              className={`w-full flex items-center gap-3 rounded-xl text-sm font-semibold transition ${
+                sidebarCollapsed
+                  ? "px-3 py-2.5 lg:justify-center lg:px-0"
+                  : "px-3 py-2.5"
+              } ${
                 view === item.id
                   ? "bg-violet-600 text-white shadow-lg shadow-violet-600/25"
                   : "text-slate-400 hover:text-white hover:bg-white/[0.06]"
@@ -502,44 +529,17 @@ export default function App() {
             >
               <item.icon className="w-4.5 h-4.5 shrink-0" />
 
-              <span className="flex-1 text-left">
+              <span
+                className={`flex-1 text-left ${
+                  sidebarCollapsed ? "lg:hidden" : ""
+                }`}
+              >
                 {item.label}
               </span>
-
-              {item.badge && (
-                <span
-                  className={`text-[9px] font-extrabold tracking-wider px-1.5 py-0.5 rounded ${
-                    view === item.id
-                      ? "bg-white/20 text-white"
-                      : "bg-violet-600/20 text-violet-300"
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
             </button>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-white/[0.08]">
-          <div className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-3">
-            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300">
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              Rules from Read Me
-            </div>
-
-            <ul className="text-[11px] text-slate-500 mt-1.5 leading-relaxed space-y-1">
-              <li>• One row per ticket verification cycle</li>
-              <li>• BOT runtime ≠ QA effort</li>
-              <li>• Previous days OK — future days locked</li>
-              <li>• Capacity derived from ticket log</li>
-            </ul>
-          </div>
-
-          <p className="text-[10px] text-slate-600 mt-3 text-center font-mono">
-            {db.employees.length} employees • N/P/Q & F/J/K/L auto
-          </p>
-        </div>
       </aside>
 
       {/* MOBILE SIDEBAR OVERLAY */}
@@ -616,7 +616,7 @@ export default function App() {
                 className="h-9 px-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-2"
               >
                 <UnlockKeyhole className="w-3.5 h-3.5" />
-                Editing unlocked
+                Logged in
                 <LogOut className="w-3.5 h-3.5" />
               </button>
             ) : (
@@ -628,7 +628,7 @@ export default function App() {
                 className="h-9 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold flex items-center gap-2 hover:bg-slate-700"
               >
                 <LockKeyhole className="w-3.5 h-3.5" />
-                Unlock editing
+                Login
               </button>
             )}
           </div>
@@ -749,14 +749,6 @@ export default function App() {
 
         <footer className="border-t border-slate-200 bg-white px-4 lg:px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-mono text-slate-400">
           <span>legion-task-management</span>
-
-          <span>
-            Daily Ticket Log → Ticket Pipeline → Daily QA Capacity → Dashboard
-          </span>
-
-          <span className="ml-auto">
-            HTML + CSS + JS • Node API • Supabase Postgres • Vercel
-          </span>
         </footer>
       </div>
 
@@ -781,12 +773,11 @@ export default function App() {
 
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Unlock editing
+                Login
               </h2>
 
               <p className="text-sm text-slate-500 mt-1">
-                Enter the shared LEGION editor password to add,
-                update or delete records.
+                Enter the editor password to continue.
               </p>
             </div>
 
@@ -830,7 +821,7 @@ export default function App() {
                 {loginBusy && (
                   <LoaderCircle className="w-4 h-4 animate-spin" />
                 )}
-                Unlock
+                Login
               </button>
             </div>
           </form>

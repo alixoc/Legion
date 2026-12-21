@@ -219,38 +219,73 @@ export default function Dashboard({ db, go }: Props) {
       </div>
 
       {/* Global dashboard filters */}
-      <Card className="p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-extrabold text-slate-800">Dashboard filters</p>
-            <p className="mt-0.5 text-[10px] text-slate-400">All dashboard metrics and charts respond to these filters.</p>
+      <Card className="px-3 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className="hidden shrink-0 lg:flex items-center gap-1.5 pr-2 border-r border-slate-100">
+            <span className="text-[11px] font-extrabold text-slate-700">Filters</span>
           </div>
-          <button onClick={resetFilters} className="text-xs font-bold text-violet-600 hover:text-violet-800">Reset filters</button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">From date</span>
-            <input type="date" value={start} max={today} onChange={(e) => setStart(e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" /></label>
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">To date</span>
-            <input type="date" value={end} max={today} onChange={(e) => setEnd(e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" /></label>
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">QA owner</span>
-            <select value={owner} onChange={(e) => { setOwner(e.target.value); setSelectedEmployee("all"); }} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs">
+          <div className="flex-1 min-w-0 flex flex-wrap lg:flex-nowrap items-center gap-1.5">
+            <input
+              type="date"
+              value={start}
+              max={today}
+              title="From date"
+              aria-label="From date"
+              onChange={(e) => setStart(e.target.value)}
+              className="h-8 min-w-0 flex-1 basis-[128px] rounded-lg border border-slate-200 bg-white px-2 text-[11px]"
+            />
+            <span className="hidden lg:inline text-[10px] text-slate-300">→</span>
+            <input
+              type="date"
+              value={end}
+              max={today}
+              title="To date"
+              aria-label="To date"
+              onChange={(e) => setEnd(e.target.value)}
+              className="h-8 min-w-0 flex-1 basis-[128px] rounded-lg border border-slate-200 bg-white px-2 text-[11px]"
+            />
+            <select
+              value={owner}
+              aria-label="QA owner"
+              title="QA owner"
+              onChange={(e) => { setOwner(e.target.value); setSelectedEmployee("all"); }}
+              className="h-8 min-w-0 flex-1 basis-[112px] rounded-lg border border-slate-200 bg-white px-1.5 text-[11px]"
+            >
               <option value="all">All owners</option>{db.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-            </select></label>
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">E2E usage</span>
-            <select value={e2eFilter} onChange={(e) => setE2eFilter(e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs">
+            </select>
+            <select
+              value={e2eFilter}
+              aria-label="E2E usage"
+              title="E2E usage"
+              onChange={(e) => setE2eFilter(e.target.value)}
+              className="h-8 min-w-0 flex-1 basis-[112px] rounded-lg border border-slate-200 bg-white px-1.5 text-[11px]"
+            >
               <option value="all">All E2E states</option><option>Yes</option><option>No</option><option>Not Required</option><option>E2E not Implemented Yet</option>
-            </select></label>
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">Final QA status</span>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs">
+            </select>
+            <select
+              value={statusFilter}
+              aria-label="Final QA status"
+              title="Final QA status"
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-8 min-w-0 flex-1 basis-[112px] rounded-lg border border-slate-200 bg-white px-1.5 text-[11px]"
+            >
               <option value="all">All statuses</option><option>Pass</option><option>Fail</option><option>Ready for Dev</option><option>Blocked</option>
-            </select></label>
-          <label className="block"><span className="mb-1 block text-[10px] font-bold uppercase text-slate-400">Ticket search</span>
-            <input value={ticketSearch} onChange={(e) => setTicketSearch(e.target.value)} placeholder="Ticket ID or title" className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs" /></label>
+            </select>
+            <input
+              value={ticketSearch}
+              onChange={(e) => setTicketSearch(e.target.value)}
+              placeholder="Ticket ID or title"
+              aria-label="Ticket search"
+              title="Ticket search"
+              className="h-8 min-w-0 flex-1 basis-[140px] rounded-lg border border-slate-200 bg-white px-2 text-[11px]"
+            />
+            <div className="flex shrink-0 items-center gap-1">
+              {[7, 14, 30].map((days) => <button key={days} title={`Last ${days} days`} onClick={() => { setStart(shiftDate(today, -(days - 1))); setEnd(today); }} className={`h-8 rounded-lg border px-2 text-[10px] font-bold ${Math.round((new Date(normalizedEnd + "T12:00:00").getTime() - new Date(normalizedStart + "T12:00:00").getTime()) / 86400000) + 1 === days ? "border-violet-300 bg-violet-50 text-violet-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>{days}d</button>)}
+            </div>
+            <button onClick={resetFilters} className="h-8 shrink-0 rounded-lg px-2 text-[11px] font-bold text-violet-600 hover:bg-violet-50">Reset</button>
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[7, 14, 30].map((days) => <button key={days} onClick={() => { setStart(shiftDate(today, -(days - 1))); setEnd(today); }} className={`rounded-lg border px-3 py-1.5 text-[11px] font-bold ${Math.round((new Date(normalizedEnd + "T12:00:00").getTime() - new Date(normalizedStart + "T12:00:00").getTime()) / 86400000) + 1 === days ? "border-violet-300 bg-violet-50 text-violet-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>{days} days</button>)}
-          <span className="ml-auto self-center text-[10px] text-slate-400">{normalizedStart} → {normalizedEnd} · {selectedLogs.length} matching tickets</span>
-        </div>
+        <p className="lg:hidden mt-1.5 text-[10px] text-slate-400">{normalizedStart} → {normalizedEnd} · {selectedLogs.length} matching tickets</p>
       </Card>
 
       {/* Reminder / logging visibility */}
@@ -264,12 +299,12 @@ export default function Dashboard({ db, go }: Props) {
             {noTicketToday.length} without today's ticket
           </span>
         </div>
-        {noTicketToday.length ? <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
-          {noTicketToday.map((p) => <div key={p.employee.id} className="flex items-center gap-2 rounded-xl border border-amber-100 bg-amber-50/60 p-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-extrabold text-white" style={{ background: p.employee.color }}>{p.employee.initials || initials(p.employee.name)}</span>
-            <div className="min-w-0"><p className="truncate text-xs font-bold text-slate-800">{p.employee.name}</p><p className="text-[10px] text-amber-700">No ticket added today</p></div>
+        {noTicketToday.length ? <div className="flex flex-wrap items-center gap-1.5 p-3">
+          {noTicketToday.map((p) => <div key={p.employee.id} className="flex shrink-0 items-center gap-1.5 rounded-full border border-amber-100 bg-amber-50/70 py-1 pl-1 pr-2.5" title={`${p.employee.name} — no ticket added today`}>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-extrabold text-white" style={{ background: p.employee.color }}>{p.employee.initials || initials(p.employee.name)}</span>
+            <span className="text-[10px] font-bold text-slate-700">{p.employee.name.split(" ")[0]}</span>
           </div>)}
-        </div> : <div className="flex items-center gap-2 p-4 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> All selected employees have at least one ticket logged today.</div>}
+        </div> : <div className="flex items-center gap-2 p-3 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" /> All selected employees have at least one ticket logged today.</div>}
       </Card>
 
       {/* KPI strip */}
