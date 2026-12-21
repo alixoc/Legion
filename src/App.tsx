@@ -7,8 +7,11 @@ import {
   CalendarDays,
   Bug,
   EyeOff,
+  Database,
+  Shield,
   Menu,
   X,
+  Workflow,
   LockKeyhole,
   UnlockKeyhole,
   LogOut,
@@ -27,15 +30,19 @@ import {
 
 import Dashboard from "./components/Dashboard";
 import TicketLogView from "./components/TicketLogView";
+import TicketPipeline from "./components/TicketPipeline";
 import CapacitySheet from "./components/CapacitySheet";
 import { FindingsView, MissedView } from "./components/BugsView";
+import SystemView from "./components/SystemView";
 
 type View =
   | "dashboard"
   | "tickets"
+  | "pipeline"
   | "capacity"
   | "findings"
-  | "missed";
+  | "missed"
+  | "system";
 
 type Collection = "ticketLogs" | "bugFindings" | "missedBugs";
 
@@ -46,12 +53,33 @@ const NAV: {
   badge?: string;
 }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "tickets", label: "Daily Ticket Log", icon: ClipboardList, badge: "MAIN" },
-  { id: "capacity", label: "Daily QA Capacity", icon: CalendarDays, badge: "Core" },
+  {
+    id: "tickets",
+    label: "Daily Ticket Log",
+    icon: ClipboardList,
+    badge: "MAIN",
+  },
+  {
+    id: "pipeline",
+    label: "Ticket Pipeline",
+    icon: Workflow,
+    badge: "NEW",
+  },
+  {
+    id: "capacity",
+    label: "Daily QA Capacity",
+    icon: CalendarDays,
+    badge: "Core",
+  },
   { id: "findings", label: "E2E Bug Findings", icon: Bug },
   { id: "missed", label: "E2E Missed Bugs", icon: EyeOff },
+  { id: "system", label: "System & DB", icon: Database },
 ];
 
+/**
+ * Creates only the changed records to send to the Vercel API.
+ * The API remains responsible for writing to Supabase.
+ */
 function makeChanges(previous: DB, next: DB) {
   const changes: Record<string, unknown> = {};
 
@@ -70,7 +98,7 @@ function makeChanges(previous: DB, next: DB) {
 
     const upsert = newRows.filter(
       (row) =>
-        JSON.stringify(oldMap.get(row.id)) !== JSON.stringify(row)
+        JSON.stringify(oldMap.get(row.id)) !== JSON.stringify(row),
     );
 
     const deleteIds = oldRows
@@ -86,17 +114,17 @@ function makeChanges(previous: DB, next: DB) {
     `${row.employeeId}|${row.workDate}`;
 
   const oldCapacity = new Map(
-    previous.capacity.map((row) => [capacityKey(row), row])
+    previous.capacity.map((row) => [capacityKey(row), row]),
   );
 
   const newCapacity = new Map(
-    next.capacity.map((row) => [capacityKey(row), row])
+    next.capacity.map((row) => [capacityKey(row), row]),
   );
 
   const capacityUpsert = next.capacity.filter(
     (row) =>
       JSON.stringify(oldCapacity.get(capacityKey(row))) !==
-      JSON.stringify(row)
+      JSON.stringify(row),
   );
 
   const capacityDeleteKeys = previous.capacity
@@ -118,10 +146,11 @@ function makeChanges(previous: DB, next: DB) {
 
 export default function App() {
   const [db, setDb] = useState<DB>(() => seedDB());
+
   const dbRef = useRef(db);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
-  const [view, setView] = useState<View>("dashboard");
+  const [view, setView] = useState<View>("tickets");
   const [date, setDate] = useState(todayStr());
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -136,43 +165,54 @@ export default function App() {
   const [loginError, setLoginError] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
 
+  // ------------------------------------------------------------
+  // Initial database loading and editor-session restoration
+  // ------------------------------------------------------------
+
   useEffect(() => {
     let active = true;
 
     Promise.all([
-      fetch("/api/data", { cache: "no-store" }).then(async (r) => {
-        if (!r.ok) {
+      fetch("/api/data", { cache: "no-store" }).then(async (response) => {
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
           throw new Error(
-            (await r.json().catch(() => ({}))).error ||
-              "Unable to load database."
+            result.error || "Unable to load the database.",
           );
         }
-        return r.json() as Promise<DB>;
+
+        return response.json() as Promise<DB>;
       }),
 
       fetch("/api/editor-session", { cache: "no-store" })
-        .then((r) => r.json())
+        .then((response) => response.json())
         .catch(() => ({ authenticated: false })),
     ])
       .then(([data, session]) => {
         if (!active) return;
 
+        const fallback = seedDB();
+
         const safeData: DB = {
-          ...seedDB(),
+          ...fallback,
           ...data,
-          employees: data.employees?.length
-            ? data.employees
-            : seedDB().employees,
+          employees:
+            data.employees?.length
+              ? data.employees
+              : fallback.employees,
         };
 
         dbRef.current = safeData;
         setDb(safeData);
+
         setEditorUnlocked(Boolean(session.authenticated));
         setLoadError("");
       })
       .catch((error: Error) => {
         if (active) {
-          setLoadError(error.message || "Unable to connect to Supabase.");
+          setLoadError(
+            error.message || "Unable to connect to Supabase.",
+          );
         }
       })
       .finally(() => {
@@ -183,6 +223,10 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // ------------------------------------------------------------
+  // Check editor session periodically
+  // ------------------------------------------------------------
 
   useEffect(() => {
     if (!editorUnlocked) return;
@@ -203,14 +247,16 @@ export default function App() {
           });
 
           if (dataResponse.ok) {
-            const publicData = await dataResponse.json() as DB;
+            const publicData =
+              (await dataResponse.json()) as DB;
+
             dbRef.current = publicData;
             setDb(publicData);
             setView("dashboard");
           }
         }
       } catch {
-        // Server-side write checks remain authoritative.
+        // Server-side write authorization remains authoritative.
       }
     };
 
@@ -218,6 +264,10 @@ export default function App() {
 
     return () => window.clearInterval(timer);
   }, [editorUnlocked]);
+
+  // ------------------------------------------------------------
+  // Central database update and Supabase persistence
+  // ------------------------------------------------------------
 
   const handleDbChange = useCallback(
     (next: DB) => {
@@ -235,7 +285,9 @@ export default function App() {
         .then(async () => {
           const response = await fetch("/api/data", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify({ changes }),
           });
 
@@ -249,23 +301,29 @@ export default function App() {
             new Date().toLocaleTimeString("en-US", {
               hour: "2-digit",
               minute: "2-digit",
-            })
+            }),
           );
 
           setSaveError("");
         })
         .catch((error: Error) => {
-          setSaveError(error.message || "Could not save changes.");
+          setSaveError(
+            error.message || "Could not save changes.",
+          );
         });
     },
-    [editorUnlocked]
+    [editorUnlocked],
   );
+
+  // ------------------------------------------------------------
+  // Daily QA Capacity save
+  // ------------------------------------------------------------
 
   const handleSaveCapacity = (rows: CapacityRow[]) => {
     if (isFuture(date) || !editorUnlocked) return;
 
     const rest = dbRef.current.capacity.filter(
-      (c) => c.workDate !== date
+      (row) => row.workDate !== date,
     );
 
     handleDbChange({
@@ -273,6 +331,10 @@ export default function App() {
       capacity: [...rest, ...rows],
     });
   };
+
+  // ------------------------------------------------------------
+  // Editor login
+  // ------------------------------------------------------------
 
   const unlock = async (event: FormEvent) => {
     event.preventDefault();
@@ -283,14 +345,18 @@ export default function App() {
     try {
       const response = await fetch("/api/editor-login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ password }),
       });
 
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(result.error || "Unable to unlock editing.");
+        throw new Error(
+          result.error || "Unable to unlock editing.",
+        );
       }
 
       const dataResponse = await fetch("/api/data", {
@@ -299,11 +365,11 @@ export default function App() {
 
       if (!dataResponse.ok) {
         throw new Error(
-          "Password accepted, but full records could not be loaded. Please try again."
+          "Password accepted, but full records could not be loaded. Please try again.",
         );
       }
 
-      const fullData = await dataResponse.json() as DB;
+      const fullData = (await dataResponse.json()) as DB;
 
       dbRef.current = fullData;
       setDb(fullData);
@@ -314,12 +380,16 @@ export default function App() {
       setLoginError("");
     } catch (error) {
       setLoginError(
-        error instanceof Error ? error.message : "Login failed."
+        error instanceof Error ? error.message : "Login failed.",
       );
     } finally {
       setLoginBusy(false);
     }
   };
+
+  // ------------------------------------------------------------
+  // Lock editing and return to public dashboard
+  // ------------------------------------------------------------
 
   const lock = async () => {
     setEditorUnlocked(false);
@@ -342,33 +412,43 @@ export default function App() {
       });
 
       if (response.ok) {
-        const publicData = await response.json() as DB;
+        const publicData = (await response.json()) as DB;
+
         dbRef.current = publicData;
         setDb(publicData);
       }
     } catch {
-      // Public dashboard shows its safe empty state until refreshed.
+      // The public dashboard will show its safe empty state.
     }
   };
 
-  const go = (v: string) => {
-    if (!editorUnlocked && v !== "dashboard") {
+  // ------------------------------------------------------------
+  // Navigation
+  // ------------------------------------------------------------
+
+  const go = (nextView: string) => {
+    if (!editorUnlocked && nextView !== "dashboard") {
       setLoginError(
-        "Unlock editing to access the detailed QA registers and management screens."
+        "Unlock editing to access the detailed QA registers and management screens.",
       );
+
       setLoginOpen(true);
       setSidebarOpen(false);
       return;
     }
 
-    setView(v as View);
+    setView(nextView as View);
     setSidebarOpen(false);
   };
 
+  // ------------------------------------------------------------
+  // UI
+  // ------------------------------------------------------------
+
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-slate-900 flex">
+      {/* SIDEBAR */}
 
-      {/* Sidebar */}
       <aside
         className={`fixed lg:static z-40 inset-y-0 left-0 w-[250px] shrink-0 bg-slate-950 text-white flex flex-col transition-transform lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -384,17 +464,24 @@ export default function App() {
               <p className="font-display font-bold text-[17px] tracking-tight">
                 LEGION
               </p>
+
               <p className="text-[11px] text-slate-400 font-medium tracking-wide">
-                Legion LMS
+                QA MANAGEMENT
               </p>
             </div>
 
             <button
               onClick={() => setSidebarOpen(false)}
               className="ml-auto lg:hidden w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center"
+              aria-label="Close sidebar"
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2 text-[11px] font-mono text-slate-400 bg-white/[0.04] border border-white/[0.06] rounded-lg px-2.5 py-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            hello.xlsx schema • Supabase • Vercel
           </div>
         </div>
 
@@ -403,34 +490,59 @@ export default function App() {
             Workbook modules
           </p>
 
-          {NAV.map((n) => (
+          {NAV.map((item) => (
             <button
-              key={n.id}
-              onClick={() => go(n.id)}
+              key={item.id}
+              onClick={() => go(item.id)}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${
-                view === n.id
+                view === item.id
                   ? "bg-violet-600 text-white shadow-lg shadow-violet-600/25"
                   : "text-slate-400 hover:text-white hover:bg-white/[0.06]"
               }`}
             >
-              <n.icon className="w-4.5 h-4.5 shrink-0" />
-              <span className="flex-1 text-left">{n.label}</span>
+              <item.icon className="w-4.5 h-4.5 shrink-0" />
 
-              {n.badge && (
+              <span className="flex-1 text-left">
+                {item.label}
+              </span>
+
+              {item.badge && (
                 <span
                   className={`text-[9px] font-extrabold tracking-wider px-1.5 py-0.5 rounded ${
-                    view === n.id
+                    view === item.id
                       ? "bg-white/20 text-white"
                       : "bg-violet-600/20 text-violet-300"
                   }`}
                 >
-                  {n.badge}
+                  {item.badge}
                 </span>
               )}
             </button>
           ))}
         </nav>
+
+        <div className="p-4 border-t border-white/[0.08]">
+          <div className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-3">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300">
+              <Shield className="w-3.5 h-3.5 text-emerald-400" />
+              Rules from Read Me
+            </div>
+
+            <ul className="text-[11px] text-slate-500 mt-1.5 leading-relaxed space-y-1">
+              <li>• One row per ticket verification cycle</li>
+              <li>• BOT runtime ≠ QA effort</li>
+              <li>• Previous days OK — future days locked</li>
+              <li>• Capacity derived from ticket log</li>
+            </ul>
+          </div>
+
+          <p className="text-[10px] text-slate-600 mt-3 text-center font-mono">
+            {db.employees.length} employees • N/P/Q & F/J/K/L auto
+          </p>
+        </div>
       </aside>
+
+      {/* MOBILE SIDEBAR OVERLAY */}
 
       {sidebarOpen && (
         <div
@@ -439,13 +551,16 @@ export default function App() {
         />
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+      {/* MAIN CONTENT */}
 
-        {/* Header */}
-        <header className="sticky top-0 z-20 min-h-14 bg-white/90 backdrop-blur border-b border-slate-200 flex flex-wrap items-center gap-3 px-4 lg:px-6 py-2">
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* HEADER */}
+
+        <header className="sticky top-0 z-20 min-h-14 bg-white/85 backdrop-blur border-b border-slate-200 flex flex-wrap items-center gap-3 px-4 lg:px-6 py-2">
           <button
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center"
+            aria-label="Open sidebar"
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -454,9 +569,13 @@ export default function App() {
             <span className="text-slate-400 font-medium hidden sm:inline">
               Legion
             </span>
-            <span className="text-slate-300 hidden sm:inline">/</span>
+
+            <span className="text-slate-300 hidden sm:inline">
+              /
+            </span>
+
             <span className="font-bold text-slate-900">
-              {NAV.find((n) => n.id === view)?.label}
+              {NAV.find((item) => item.id === view)?.label}
             </span>
           </div>
 
@@ -469,19 +588,22 @@ export default function App() {
             )}
 
             <div className="hidden md:flex -space-x-2">
-              {db.employees.slice(0, 5).map((e) => (
+              {db.employees.slice(0, 5).map((employee) => (
                 <span
-                  key={e.id}
-                  title={e.name}
+                  key={employee.id}
+                  title={employee.name}
                   className="w-7 h-7 rounded-full border-2 border-white flex items-center justify-center text-[9px] font-bold text-white"
-                  style={{ background: e.color }}
+                  style={{ background: employee.color }}
                 >
-                  {e.initials}
+                  {employee.initials}
                 </span>
               ))}
-              <span className="w-7 h-7 rounded-full border-2 border-white bg-slate-900 text-white flex items-center justify-center text-[9px] font-bold">
-                +3
-              </span>
+
+              {db.employees.length > 5 && (
+                <span className="w-7 h-7 rounded-full border-2 border-white bg-slate-900 text-white flex items-center justify-center text-[9px] font-bold">
+                  +{db.employees.length - 5}
+                </span>
+              )}
             </div>
 
             <span className="text-xs font-mono text-slate-400 hidden sm:inline">
@@ -512,7 +634,8 @@ export default function App() {
           </div>
         </header>
 
-        {/* Status messages */}
+        {/* DATABASE STATUS */}
+
         {loading && (
           <div className="mx-4 mt-4 lg:mx-6 rounded-xl bg-blue-50 border border-blue-100 px-4 py-3 text-sm text-blue-800 flex items-center gap-2">
             <LoaderCircle className="w-4 h-4 animate-spin" />
@@ -524,7 +647,8 @@ export default function App() {
           <div className="mx-4 mt-4 lg:mx-6 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
             <span>
-              <b>Database connection failed.</b> {loadError} The dashboard is showing an empty fallback and is not saving data.
+              <b>Database connection failed.</b> {loadError}
+              {" "}The dashboard is showing an empty fallback and is not saving data.
             </span>
           </div>
         )}
@@ -541,7 +665,8 @@ export default function App() {
         {!editorUnlocked && !loading && !loadError && (
           <div className="mx-4 mt-4 lg:mx-6 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
             <LockKeyhole className="w-4 h-4 shrink-0" />
-            Public dashboard — detailed QA registers are private. Unlock to access management screens and make changes.
+            Public dashboard — detailed QA registers are private.
+            Unlock to access management screens and make changes.
           </div>
         )}
 
@@ -551,7 +676,8 @@ export default function App() {
           </div>
         )}
 
-        {/* Main content */}
+        {/* MODULES */}
+
         <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto">
           {view === "dashboard" && (
             <Dashboard db={db} go={go} />
@@ -562,8 +688,18 @@ export default function App() {
               className={!editorUnlocked ? "pointer-events-none" : ""}
               aria-readonly={!editorUnlocked}
             >
-              <TicketLogView db={db} onChange={handleDbChange} />
+              <TicketLogView
+                db={db}
+                onChange={handleDbChange}
+              />
             </div>
+          )}
+
+          {view === "pipeline" && (
+            <TicketPipeline
+              db={db}
+              go={go}
+            />
           )}
 
           {view === "capacity" && (
@@ -585,7 +721,10 @@ export default function App() {
               className={!editorUnlocked ? "pointer-events-none" : ""}
               aria-readonly={!editorUnlocked}
             >
-              <FindingsView db={db} onChange={handleDbChange} />
+              <FindingsView
+                db={db}
+                onChange={handleDbChange}
+              />
             </div>
           )}
 
@@ -594,14 +733,35 @@ export default function App() {
               className={!editorUnlocked ? "pointer-events-none" : ""}
               aria-readonly={!editorUnlocked}
             >
-              <MissedView db={db} onChange={handleDbChange} />
+              <MissedView
+                db={db}
+                onChange={handleDbChange}
+              />
             </div>
+          )}
+
+          {view === "system" && (
+            <SystemView />
           )}
         </main>
 
+        {/* FOOTER */}
+
+        <footer className="border-t border-slate-200 bg-white px-4 lg:px-6 py-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-mono text-slate-400">
+          <span>legion-task-management</span>
+
+          <span>
+            Daily Ticket Log → Ticket Pipeline → Daily QA Capacity → Dashboard
+          </span>
+
+          <span className="ml-auto">
+            HTML + CSS + JS • Node API • Supabase Postgres • Vercel
+          </span>
+        </footer>
       </div>
 
-      {/* Login modal */}
+      {/* EDITOR LOGIN MODAL */}
+
       {loginOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
@@ -623,13 +783,16 @@ export default function App() {
               <h2 className="text-lg font-bold text-slate-900">
                 Unlock editing
               </h2>
+
               <p className="text-sm text-slate-500 mt-1">
-                Enter the shared LEGION editor password to add, update or delete records.
+                Enter the shared LEGION editor password to add,
+                update or delete records.
               </p>
             </div>
 
             <label className="block text-xs font-bold text-slate-600">
               Editor password
+
               <input
                 autoFocus
                 type="password"
@@ -642,7 +805,9 @@ export default function App() {
             </label>
 
             {loginError && (
-              <p className="text-sm text-red-600">{loginError}</p>
+              <p className="text-sm text-red-600">
+                {loginError}
+              </p>
             )}
 
             <div className="flex gap-2">
