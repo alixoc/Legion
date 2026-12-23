@@ -5,6 +5,7 @@ import {
   todayStr, prettyDate, isFuture, withCalculated, uid,
   type DB, type TicketLog,
 } from "../lib/db";
+import ConfirmDialog, { type ConfirmRequest } from "./ConfirmDialog";
 
 interface Props { db: DB; onChange: (db: DB) => void; }
 
@@ -60,6 +61,7 @@ export default function TicketLogView({ db, onChange }: Props) {
   const [form, setForm] = useState({ ...EMPTY, employeeId: db.employees[0]?.id || "" });
   const [futureWarn, setFutureWarn] = useState(false);
   const [err, setErr] = useState("");
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const set = (k: keyof typeof form, v: any) => setForm((f) => ({ ...f, [k]: v }));
@@ -104,8 +106,13 @@ export default function TicketLogView({ db, onChange }: Props) {
   };
 
   const remove = (t: TicketLog) => {
-    if (!window.confirm(`Delete ticket entry ${t.ticketId}? This cannot be undone.`)) return;
-    onChange({ ...db, ticketLogs: db.ticketLogs.filter((x) => x.id !== t.id) });
+    setConfirmReq({
+      title: "Delete ticket entry",
+      message: `Remove ${t.ticketId} from the Daily Ticket Log?`,
+      detail: `${t.ticketTitle || "Untitled ticket"} · ${prettyDate(t.workDate)}`,
+      confirmLabel: "Delete entry",
+      onConfirm: () => onChange({ ...db, ticketLogs: db.ticketLogs.filter((x) => x.id !== t.id) }),
+    });
   };
 
   const emp = (id: string) => db.employees.find((e) => e.id === id);
@@ -296,6 +303,8 @@ export default function TicketLogView({ db, onChange }: Props) {
           <span className="ml-auto flex items-center gap-1 text-amber-600"><AlertTriangle className="w-3.5 h-3.5" /> Reopened ticket on another day = new row</span>
         </div>
       </div>
+
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
     </div>
   );
 }

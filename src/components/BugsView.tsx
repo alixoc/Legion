@@ -4,6 +4,7 @@ import {
   PRODUCTS, RAISED_AS_OPTS, REAL_ISSUE_OPTS, CATCHABILITY_OPTS, RUNNING_OPTS,
   todayStr, isFuture, uid, type DB,
 } from "../lib/db";
+import ConfirmDialog, { type ConfirmRequest } from "./ConfirmDialog";
 
 function Sel({ value, onChange, opts }: { value: string; onChange: (v: string) => void; opts: readonly string[] }) {
   return <select value={value} onChange={(e) => onChange(e.target.value)} className="h-10 px-3 w-full rounded-lg border border-slate-200 bg-white text-sm outline-none focus:ring-2 focus:ring-violet-500/30">{opts.map((o) => <option key={o}>{o}</option>)}</select>;
@@ -16,6 +17,7 @@ export function FindingsView({ db, onChange }: { db: DB; onChange: (db: DB) => v
   const [show, setShow] = useState(false);
   const [f, setF] = useState({ ticketId: "", product: PRODUCTS[0], ticketLink: "", employeeId: db.employees[0]?.id || "", finding: "", raisedAs: RAISED_AS_OPTS[0], verdict: RAISED_AS_OPTS[0], isRealIssue: "Open", outcome: "", findingDate: today });
   const [warn, setWarn] = useState(false);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const add = () => {
@@ -23,6 +25,16 @@ export function FindingsView({ db, onChange }: { db: DB; onChange: (db: DB) => v
     if (!f.ticketId.trim() || !f.finding.trim()) return;
     onChange({ ...db, bugFindings: [{ id: uid(), ...f, ticketId: f.ticketId.trim(), finding: f.finding.trim() }, ...db.bugFindings] });
     setShow(false);
+  };
+
+  const removeFinding = (x: DB["bugFindings"][number]) => {
+    setConfirmReq({
+      title: "Delete finding",
+      message: `Remove this finding for ${x.ticketId}?`,
+      detail: x.finding,
+      confirmLabel: "Delete finding",
+      onConfirm: () => onChange({ ...db, bugFindings: db.bugFindings.filter((y) => y.id !== x.id) }),
+    });
   };
 
   const findings = db.bugFindings;
@@ -81,13 +93,15 @@ export function FindingsView({ db, onChange }: { db: DB; onChange: (db: DB) => v
                 <td className="px-3 py-3"><span className={`text-[11px] font-bold px-2 py-1 rounded-full ${x.isRealIssue === "Yes" ? "bg-red-100 text-red-700" : x.isRealIssue === "No" ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-700"}`}>{x.isRealIssue}</span></td>
                 <td className="td text-[12px] text-slate-500">{x.outcome || "—"}</td>
                 <td className="td font-mono text-[12px] text-slate-500">{x.findingDate}</td>
-                <td className="px-2 py-3"><button onClick={() => onChange({ ...db, bugFindings: db.bugFindings.filter((y) => y.id !== x.id) })} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                <td className="px-2 py-3"><button onClick={() => removeFinding(x)} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button></td>
               </tr>;
             })}
             {findings.length === 0 && <tr><td colSpan={10} className="px-4 py-10 text-center text-slate-400 text-sm">No findings yet.</td></tr>}
           </tbody>
         </table></div>
       </div>
+
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
     </div>
   );
 }
@@ -97,6 +111,7 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
   const [show, setShow] = useState(false);
   const [f, setF] = useState({ ticketId: "", product: PRODUCTS[0], ticketLink: "", employeeId: db.employees[0]?.id || "", bugDescription: "", dateFound: today, e2eCatchability: "Yes", e2eRunningThen: "Yes", note: "" });
   const [warn, setWarn] = useState(false);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const add = () => {
@@ -104,6 +119,16 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
     if (!f.ticketId.trim() || !f.bugDescription.trim()) return;
     onChange({ ...db, missedBugs: [{ id: uid(), ...f }, ...db.missedBugs] });
     setShow(false);
+  };
+
+  const removeGap = (b: DB["missedBugs"][number]) => {
+    setConfirmReq({
+      title: "Delete E2E gap",
+      message: `Remove this E2E gap for ${b.ticketId}?`,
+      detail: b.bugDescription,
+      confirmLabel: "Delete gap",
+      onConfirm: () => onChange({ ...db, missedBugs: db.missedBugs.filter((y) => y.id !== b.id) }),
+    });
   };
 
   const bugs = db.missedBugs;
@@ -158,13 +183,15 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
                 <td className="px-3 py-3"><span className={`text-[11px] font-bold px-2 py-1 rounded-full ${b.e2eCatchability === "Yes" ? "bg-amber-100 text-amber-700" : b.e2eCatchability === "Partly" ? "bg-sky-100 text-sky-700" : "bg-red-100 text-red-700"}`}>{b.e2eCatchability}</span></td>
                 <td className="td text-[12px] text-slate-500">{b.e2eRunningThen}</td>
                 <td className="td text-[12px] text-slate-400 max-w-[180px]">{b.note || "—"}</td>
-                <td className="px-2 py-3"><button onClick={() => onChange({ ...db, missedBugs: db.missedBugs.filter((y) => y.id !== b.id) })} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                <td className="px-2 py-3"><button onClick={() => removeGap(b)} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button></td>
               </tr>;
             })}
             {bugs.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-400 text-sm">No E2E gaps recorded.</td></tr>}
           </tbody>
         </table></div>
       </div>
+
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
     </div>
   );
 }
