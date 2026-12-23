@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Plus, Search, Trash2, X, Save, AlertTriangle, Pencil, Lock, ClipboardList, Bot, Clock3, Flag, FileText, Calculator } from "lucide-react";
 import {
   E2E_USED_OPTS, E2E_RESULT_OPTS, MANUAL_REQ_OPTS, FINAL_STATUS_OPTS, BOT_OPTS,
@@ -18,20 +18,22 @@ const EMPTY: Omit<TicketLog, "id" | "totalQaEffortHours" | "netTimeSavedMinutes"
 
 const STATUS_STYLE: Record<string, string> = { Pass: "bg-emerald-100 text-emerald-700", Fail: "bg-red-100 text-red-700", "Ready for Dev": "bg-sky-100 text-sky-700", Blocked: "bg-amber-100 text-amber-700" };
 
-function Select({ value, onChange, opts }: { value: string; onChange: (v: string) => void; opts: readonly string[] }) {
+const E2E_FIELDS = { e2eIterations: 0, e2eResult: "Not Required", e2eRuntimeMinutes: 0, e2eReviewMinutes: 0 };
+
+function Select({ value, onChange, opts, disabled }: { value: string; onChange: (v: string) => void; opts: readonly string[]; disabled?: boolean }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="inp">
+    <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="inp">
       {opts.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
   );
 }
 
-function Num({ value, onChange, min = 0 }: { value: number; onChange: (v: number) => void; min?: number }) {
-  return <input type="number" min={min} step="any" value={value} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} className="inp font-mono" />;
+function Num({ value, onChange, min = 0, disabled }: { value: number; onChange: (v: number) => void; min?: number; disabled?: boolean }) {
+  return <input type="number" min={min} step="any" value={value} disabled={disabled} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} className="inp font-mono" />;
 }
 
-function Text({ value, onChange, placeholder = "" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
-  return <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="inp" />;
+function Text({ value, onChange, placeholder = "", disabled }: { value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
+  return <input type="text" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="inp" />;
 }
 
 function Section({ icon: Icon, title, children }: { icon: typeof FileText; title: string; children: React.ReactNode }) {
@@ -58,8 +60,13 @@ export default function TicketLogView({ db, onChange }: Props) {
   const [form, setForm] = useState({ ...EMPTY, employeeId: db.employees[0]?.id || "" });
   const [futureWarn, setFutureWarn] = useState(false);
   const [err, setErr] = useState("");
+  const formRef = useRef<HTMLDivElement>(null);
 
   const set = (k: keyof typeof form, v: any) => setForm((f) => ({ ...f, [k]: v }));
+
+  const e2eUsed = form.e2eUsed === "Yes";
+  const changeE2eUsed = (v: string) =>
+    setForm((f) => ({ ...f, e2eUsed: v, ...(v === "Yes" ? {} : E2E_FIELDS) }));
 
   const filtered = useMemo(() => db.ticketLogs.filter((t) => {
     if (fDate && t.workDate !== fDate) return false;
@@ -70,13 +77,14 @@ export default function TicketLogView({ db, onChange }: Props) {
     return true;
   }), [db.ticketLogs, fDate, fEmp, fTicket, fE2E, fStatus]);
 
-  const openCreate = () => { setEditing(null); setForm({ ...EMPTY, employeeId: db.employees[0]?.id || "" }); setShowForm(true); setFutureWarn(false); setErr(""); };
+  const openCreate = () => { setEditing(null); setForm({ ...EMPTY, workDate: todayStr(), employeeId: db.employees[0]?.id || "" }); setShowForm(true); setFutureWarn(false); setErr(""); };
 
   const openEdit = (t: TicketLog) => {
     setEditing(t);
     const { totalQaEffortHours, netTimeSavedMinutes, effortReductionPercent, ...rest } = t;
     setForm(rest);
     setShowForm(true); setFutureWarn(false); setErr("");
+    window.setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
 
   const pickDate = (d: string) => {
@@ -95,7 +103,10 @@ export default function TicketLogView({ db, onChange }: Props) {
     setShowForm(false);
   };
 
-  const remove = (id: string) => onChange({ ...db, ticketLogs: db.ticketLogs.filter((t) => t.id !== id) });
+  const remove = (t: TicketLog) => {
+    if (!window.confirm(`Delete ticket entry ${t.ticketId}? This cannot be undone.`)) return;
+    onChange({ ...db, ticketLogs: db.ticketLogs.filter((x) => x.id !== t.id) });
+  };
 
   const emp = (id: string) => db.employees.find((e) => e.id === id);
   const previewN = (form.e2eReviewMinutes + form.manualValidationMinutes + form.regressionMinutes) / 60;
@@ -131,7 +142,7 @@ export default function TicketLogView({ db, onChange }: Props) {
 
       {/* Entry form */}
       {showForm && (
-        <div className="card p-5 sm:p-6 animate-slide-up border-violet-200">
+        <div ref={formRef} className="card p-5 sm:p-6 animate-slide-up border-violet-200 scroll-mt-20">
           <div className="flex items-center justify-between mb-5">
             <h3 className="font-extrabold text-slate-900 text-base">{editing ? `Edit ${editing.ticketId}` : "New ticket log entry"}</h3>
             <button onClick={() => setShowForm(false)} className="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400"><X className="w-4 h-4" /></button>
@@ -150,18 +161,19 @@ export default function TicketLogView({ db, onChange }: Props) {
                 <div><label className="lbl">QA Owner *</label><select value={form.employeeId} onChange={(e) => set("employeeId", e.target.value)} className="inp">{db.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
                 <div><label className="lbl">Ticket ID *</label><Text value={form.ticketId} onChange={(v) => set("ticketId", v)} placeholder="LEG-101" /></div>
                 <div><label className="lbl">Ticket Title</label><Text value={form.ticketTitle} onChange={(v) => set("ticketTitle", v)} placeholder="Short title" /></div>
-                <div className="sm:col-span-2"><label className="lbl">E2E Run ID / Link</label><Text value={form.e2eRunLink} onChange={(v) => set("e2eRunLink", v)} placeholder="https://github.com/legion/e2e/actions/runs/…" /></div>
+                <div className="sm:col-span-2"><label className="lbl">E2E Run ID / Link</label><Text value={form.e2eRunLink} onChange={(v) => set("e2eRunLink", v)} placeholder="https://github.com/legion/e2e/actions/runs/…" disabled={!e2eUsed} /></div>
               </Section>
 
               <Section icon={Bot} title="E2E automation">
-                <div><label className="lbl">E2E Used?</label><Select value={form.e2eUsed} onChange={(v) => set("e2eUsed", v)} opts={E2E_USED_OPTS} /></div>
-                <div><label className="lbl">E2E Iterations</label><Num value={form.e2eIterations} onChange={(v) => set("e2eIterations", Math.max(0, Math.round(v)))} /></div>
-                <div><label className="lbl">E2E Result</label><Select value={form.e2eResult} onChange={(v) => set("e2eResult", v)} opts={E2E_RESULT_OPTS} /></div>
-                <div><label className="lbl">E2E Runtime (min)</label><Num value={form.e2eRuntimeMinutes} onChange={(v) => set("e2eRuntimeMinutes", v)} /></div>
+                <div><label className="lbl">E2E Used?</label><Select value={form.e2eUsed} onChange={changeE2eUsed} opts={E2E_USED_OPTS} /></div>
+                <div><label className="lbl">E2E Iterations</label><Num value={form.e2eIterations} onChange={(v) => set("e2eIterations", Math.max(0, Math.round(v)))} disabled={!e2eUsed} /></div>
+                <div><label className="lbl">E2E Result</label><Select value={form.e2eResult} onChange={(v) => set("e2eResult", v)} opts={E2E_RESULT_OPTS} disabled={!e2eUsed} /></div>
+                <div><label className="lbl">E2E Runtime (min)</label><Num value={form.e2eRuntimeMinutes} onChange={(v) => set("e2eRuntimeMinutes", v)} disabled={!e2eUsed} /></div>
+                {!e2eUsed && <p className="sm:col-span-2 text-[11px] text-slate-400">E2E fields are disabled because E2E is not used for this ticket.</p>}
               </Section>
 
               <Section icon={Clock3} title="QA effort (minutes)">
-                <div><label className="lbl">QA E2E Review (min)</label><Num value={form.e2eReviewMinutes} onChange={(v) => set("e2eReviewMinutes", v)} /></div>
+                <div><label className="lbl">QA E2E Review (min)</label><Num value={form.e2eReviewMinutes} onChange={(v) => set("e2eReviewMinutes", v)} disabled={!e2eUsed} /></div>
                 <div><label className="lbl">Manual Validation Required?</label><Select value={form.manualValidationRequired} onChange={(v) => set("manualValidationRequired", v)} opts={MANUAL_REQ_OPTS} /></div>
                 <div><label className="lbl">Manual Validation (min)</label><Num value={form.manualValidationMinutes} onChange={(v) => set("manualValidationMinutes", v)} /></div>
                 <div><label className="lbl">Regression / Retest (min)</label><Num value={form.regressionMinutes} onChange={(v) => set("regressionMinutes", v)} /></div>
@@ -259,7 +271,7 @@ export default function TicketLogView({ db, onChange }: Props) {
                     <td className="td text-center">
                       <div className="flex gap-1 justify-center">
                         <button onClick={() => openEdit(t)} className="w-8 h-8 rounded-lg hover:bg-violet-50 text-slate-400 hover:text-violet-600 flex items-center justify-center transition" title="Edit"><Pencil className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => remove(t.id)} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center transition" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => remove(t)} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center transition cursor-pointer" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>

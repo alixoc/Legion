@@ -114,8 +114,8 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
   return (
     <div className="space-y-5">
       <div className="page-head">
-        <div><h2 className="page-title">E2E Missed Bugs</h2><p className="page-sub">Bugs found manually by QA that E2E did not catch</p></div>
-        <button onClick={() => setShow(!show)} className="h-9 px-4 rounded-lg bg-violet-600 text-white text-sm font-bold hover:bg-violet-700 flex items-center gap-1.5"><Plus className="w-4 h-4" /> Report missed bug</button>
+        <div><h2 className="page-title">E2E Gaps</h2><p className="page-sub">Bugs found manually by QA that E2E did not catch</p></div>
+        <button onClick={() => setShow(!show)} className="h-9 px-4 rounded-lg bg-violet-600 text-white text-sm font-bold hover:bg-violet-700 flex items-center gap-1.5"><Plus className="w-4 h-4" /> Report gap</button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -126,7 +126,7 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
 
       {show && (
         <div className="card p-5 sm:p-6 animate-slide-up border-violet-200">
-          <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-slate-900">New missed bug</h3><button onClick={() => setShow(false)} className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button></div>
+          <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-slate-900">New E2E gap</h3><button onClick={() => setShow(false)} className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center"><X className="w-4 h-4" /></button></div>
           {warn && <p className="mb-3 text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">Future dates not allowed.</p>}
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div><label className={LBL}>Ticket ID</label><input value={f.ticketId} onChange={(e) => set("ticketId", e.target.value)} className={INP} placeholder="LEG-102" /></div>
@@ -161,7 +161,7 @@ export function MissedView({ db, onChange }: { db: DB; onChange: (db: DB) => voi
                 <td className="px-2 py-3"><button onClick={() => onChange({ ...db, missedBugs: db.missedBugs.filter((y) => y.id !== b.id) })} className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button></td>
               </tr>;
             })}
-            {bugs.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-400 text-sm">No missed bugs recorded.</td></tr>}
+            {bugs.length === 0 && <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-400 text-sm">No E2E gaps recorded.</td></tr>}
           </tbody>
         </table></div>
       </div>

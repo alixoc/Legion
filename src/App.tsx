@@ -57,7 +57,7 @@ const NAV: {
   { id: "pipeline", label: "Ticket Pipeline", icon: Workflow },
   { id: "capacity", label: "Daily QA Capacity", icon: CalendarDays },
   { id: "findings", label: "E2E Bug Findings", icon: Bug },
-  { id: "missed", label: "E2E Missed Bugs", icon: EyeOff },
+  { id: "missed", label: "E2E Gaps", icon: EyeOff },
   { id: "system", label: "System & DB", icon: Database },
 ];
 

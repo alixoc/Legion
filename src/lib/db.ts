@@ -3,7 +3,7 @@
    Faithful to hello.xlsx:
    - Daily Ticket Log (24 cols A–X) = source of truth
    - Daily QA Capacity (13 cols A–M), QA activity derived from ticket logs
-   - E2E Bug Findings / E2E Missed Bugs registers
+   - E2E Bug Findings / E2E Gaps registers
    ============================================================ */
 
 export interface Employee {
@@ -102,7 +102,12 @@ export const EMPLOYEES: Employee[] = [
 ];
 
 /* ---------- Date helpers ---------- */
-export function todayStr(): string { return new Date().toISOString().slice(0, 10); }
+export function todayStr(): string {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
 export function shiftDate(dateStr: string, days: number): string {
   const d = new Date(dateStr + "T12:00:00"); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10);
 }

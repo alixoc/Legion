@@ -421,7 +421,7 @@ export default function Dashboard({ db, go }: Props) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Card className="p-4"><div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">E2E bug findings</p><p className="mt-2 text-2xl font-extrabold">{fmtNumber(totalFindings)}</p><p className="mt-1 text-xs text-slate-500">Findings in selected period</p></div><Eye className="h-6 w-6 text-amber-600" /></div><button onClick={() => go("findings")} className="mt-4 text-xs font-bold text-violet-600">View findings →</button></Card>
-        <Card className="p-4"><div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">E2E missed bugs</p><p className="mt-2 text-2xl font-extrabold">{fmtNumber(totalMissed)}</p><p className="mt-1 text-xs text-slate-500">Missed bugs in selected period</p></div><AlertTriangle className="h-6 w-6 text-red-600" /></div><button onClick={() => go("missed")} className="mt-4 text-xs font-bold text-violet-600">View missed bugs →</button></Card>
+        <Card className="p-4"><div className="flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">E2E gaps</p><p className="mt-2 text-2xl font-extrabold">{fmtNumber(totalMissed)}</p><p className="mt-1 text-xs text-slate-500">Gaps in selected period</p></div><AlertTriangle className="h-6 w-6 text-red-600" /></div><button onClick={() => go("missed")} className="mt-4 text-xs font-bold text-violet-600">View E2E gaps →</button></Card>
       </div>
 
       <Card className="p-5">
